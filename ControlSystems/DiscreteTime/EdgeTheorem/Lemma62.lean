@@ -153,7 +153,7 @@ theorem lemma62_real_case {n : ℕ}  (P : Polytope n)
     have hV_dim_ge_2 : dim V ≥ 2 := by rw [hF_dim_2]
     have h_inter_dim_ge_1 : dim (U ⊓ V) ≥ 1 :=
       finrank_inf_ge_one U V hU_dim hV_dim_ge_2
-    have h_inter_finrank_pos : 0 < dim (U ⊓ V) := by omega
+    have h_inter_finrank_pos : 0 < dim (U ⊓ V) := by lia
     have h_inter_nontrivial : Nontrivial ↥(U ⊓ V) :=
       Module.nontrivial_of_finrank_pos h_inter_finrank_pos
     obtain ⟨v_sub, hv_sub_ne⟩ := exists_ne (0 : ↥(U ⊓ V))
@@ -459,9 +459,9 @@ lemma evalAtComplex_Wcol {n : ℕ} (s : ℂ) (α β : ℝ) (j : Fin (n - 1)) :
     evalAtComplex (n := n) s (Wcol (n := n) α β j) =
       (s ^ j.val) * (s ^ 2 + (algebraMap ℝ ℂ) α * s
         + (algebraMap ℝ ℂ) β) := by
-  have hj0 : j.val < n + 1 := by have := j.isLt; omega
-  have hj1 : j.val + 1 < n + 1 := by have := j.isLt; omega
-  have hj2 : j.val + 2 < n + 1 := by have := j.isLt; omega
+  have hj0 : j.val < n + 1 := by have := j.isLt; lia
+  have hj1 : j.val + 1 < n + 1 := by have := j.isLt; lia
+  have hj2 : j.val + 2 < n + 1 := by have := j.isLt; lia
   rw [evalAtComplex_eq_sum]
   have step1 : (∑ i : Fin (n + 1),
         (algebraMap ℝ ℂ) (Wcol (n := n) α β j i) * s ^ (i.val : ℕ))
@@ -694,11 +694,11 @@ lemma quotientPoly_natDegree_le {n : ℕ} (hn : n ≥ 2) (s_star : ℂ) (δ_star
   have hQne : (X ^ 2 - C (2 * s_star.re) * X + C ((‖s_star‖ : ℝ) ^ 2) : ℝ[X]) ≠ 0 := by
     intro h; rw [h, Polynomial.natDegree_zero] at hQ2; norm_num at hQ2
   by_cases hqz : quotientPoly s_star δ_star h0 hcomplex = 0
-  · rw [hqz, Polynomial.natDegree_zero]; omega
+  · rw [hqz, Polynomial.natDegree_zero]; lia
   · have h2 := polyOfVec_natDegree_le δ_star
     rw [← quotientPoly_spec s_star δ_star h0 hcomplex] at h2
     rw [Polynomial.natDegree_mul hQne hqz, hQ2] at h2
-    omega
+    lia
 
 /-- Convert polynomial to coefficient vector (zero-padded to length n+1). -/
 noncomputable def polyToVec {n : ℕ} (p : ℝ[X]) : CoeffVec n :=
@@ -724,13 +724,13 @@ lemma evalAtComplex_polyToVec {n : ℕ} (p : ℝ[X]) (s : ℂ) (hp : p.natDegree
         rw [Finset.sum_filter]
       rw [h1]
       have hflt : Finset.filter (fun x : Fin (n + 1) => x.val = m) Finset.univ =
-          {(⟨m, by omega⟩ : Fin (n + 1))} := by
+          {(⟨m, by lia⟩ : Fin (n + 1))} := by
         ext x
         simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton,
           Fin.ext_iff]
       rw [hflt, Finset.sum_singleton]
     · have hc : p.coeff m = 0 :=
-        Polynomial.coeff_eq_zero_of_natDegree_lt (by have h := hp; omega)
+        Polynomial.coeff_eq_zero_of_natDegree_lt (by have h := hp; lia)
       rw [hc,
         show (∑ x : Fin (n + 1), if x.val = m then p.coeff x.val else 0) = 0 from
           Finset.sum_eq_zero (fun x _ => by
@@ -738,7 +738,7 @@ lemma evalAtComplex_polyToVec {n : ℕ} (p : ℝ[X]) (s : ℂ) (hp : p.natDegree
             have hx : ¬(x.val = m) := by
               intro hc2
               have h2 := hmn
-              omega
+              lia
             simp [hx])]
   show ((polyOfVec (n := n) (polyToVec (n := n) p)).map (algebraMap ℝ ℂ)).eval s = _
   rw [key]
@@ -748,11 +748,11 @@ lemma evalAtComplex_polyToVec_X_mul {n : ℕ} (hn1 : 1 ≤ n) (q : ℝ[X]) (s : 
     (hq_le : q.natDegree ≤ n - 2) :
     evalAtComplex (n := n) s (polyToVec (X * q)) =
       s * evalAtComplex (n := n) s (polyToVec q) := by
-  have hq : q.natDegree ≤ n := by omega
+  have hq : q.natDegree ≤ n := by lia
   have hXq : (X * q).natDegree ≤ n := by
     calc (X * q).natDegree ≤ X.natDegree + q.natDegree := Polynomial.natDegree_mul_le
       _ ≤ 1 + (n - 2) := Nat.add_le_add Polynomial.natDegree_X_le hq_le
-      _ ≤ n := by omega
+      _ ≤ n := by lia
   rw [evalAtComplex_polyToVec _ _ hXq, evalAtComplex_polyToVec _ _ hq]
   rw [Polynomial.map_mul, Polynomial.map_X, Polynomial.eval_mul, Polynomial.eval_X]
 
@@ -779,7 +779,7 @@ lemma delta_plus_nuk_mem_Psc {n : ℕ} (hn1 : n ≥ 1) (s_seq : ℕ → ℂ) (s_
   have hq_le : q.natDegree ≤ n - 2 := by
     by_cases hn2 : n ≥ 2
     · simpa [hqdef] using quotientPoly_natDegree_le hn2 s_star δ_star h0 hcomplex
-    · have hn1' : n = 1 := by omega
+    · have hn1' : n = 1 := by lia
       subst hn1'
       by_cases hqz : q = 0
       · rw [hqz, Polynomial.natDegree_zero]
@@ -793,7 +793,7 @@ lemma delta_plus_nuk_mem_Psc {n : ℕ} (hn1 : n ≥ 1) (s_seq : ℕ → ℂ) (s_
         rw [← hqdef] at hsp
         rw [← hsp] at h2
         rw [Polynomial.natDegree_mul hQne hqz, quadratic_natDegree] at h2
-        omega
+        lia
   -- First term: evalAtComplex sₖ δ* via the factorization Q·q = polyOfVec δ*.
   have hb1 : evalAtComplex (n := n) sk δ_star =
       (sk ^ 2 + (algebraMap ℝ ℂ) (quadAlpha s_star) * sk
@@ -824,7 +824,7 @@ lemma delta_plus_nuk_mem_Psc {n : ℕ} (hn1 : n ≥ 1) (s_seq : ℕ → ℂ) (s_
     show evalAtComplex (n := n) sk (((quadAlpha sk - quadAlpha s_star : ℝ) •
         polyToVec (n := n) (X * q) + (quadBeta sk - quadBeta s_star : ℝ) •
         polyToVec (n := n) q)) = _
-    have hqn : q.natDegree ≤ n := by omega
+    have hqn : q.natDegree ≤ n := by lia
     rw [map_add, LinearMap.map_smul, LinearMap.map_smul,
       evalAtComplex_polyToVec_X_mul hn1 q sk hq_le,
       evalAtComplex_polyToVec q sk hqn]
@@ -917,7 +917,7 @@ private lemma sum_ite_val_fin {n c : ℕ} (g : Fin (n - 1) → ℝ) :
     rw [if_neg]
     intro hEq
     have hj := j.isLt
-    omega
+    lia
 
 /-- Evaluation of `Wmul` at a row: unfolds to a weighted sum of `Wcol` entries.
 Used directly by `Wmul_injective` without a closed-form dite formula
@@ -952,8 +952,8 @@ private lemma Wmul_injective {n : ℕ} {α β : ℝ} {μ : Fin (n - 1) → ℝ}
     intro k hk
     by_contra hkne
     have := hle k hkne
-    omega
-  have hi_lt : jm.val + 2 < n + 1 := by have h := jm.isLt; omega
+    lia
+  have hi_lt : jm.val + 2 < n + 1 := by have h := jm.isLt; lia
   have hzero : (Wmul (n := n) α β μ) ⟨jm.val + 2, hi_lt⟩ = 0 :=
     congrFun h _
   rw [Wmul_apply_eq_sum] at hzero
@@ -965,17 +965,17 @@ private lemma Wmul_injective {n : ℕ} {α β : ℝ} {μ : Fin (n - 1) → ℝ}
     · intro k _ hkne
       by_cases hkj : k.val = jm.val + 2
       · -- then `k.val > jm.val`, so `μ k = 0`
-        have hkgt : jm.val < k.val := by omega
+        have hkgt : jm.val < k.val := by lia
         rw [hgt k hkgt, zero_mul]
       · by_cases hkj1 : k.val + 1 = jm.val + 2
-        · have hkgt : jm.val < k.val := by omega
+        · have hkgt : jm.val < k.val := by lia
           rw [hgt k hkgt, zero_mul]
         · by_cases hkj2 : k.val + 2 = jm.val + 2
-          · exfalso; apply hkne; ext; omega
+          · exfalso; apply hkne; ext; lia
           · simp only [Wcol]
-            rw [if_neg (by omega : ¬ (jm.val + 2 = k.val)),
-              if_neg (by omega : ¬ (jm.val + 2 = k.val + 1)),
-              if_neg (by omega : ¬ (jm.val + 2 = k.val + 2))]
+            rw [if_neg (by lia : ¬ (jm.val + 2 = k.val)),
+              if_neg (by lia : ¬ (jm.val + 2 = k.val + 1)),
+              if_neg (by lia : ¬ (jm.val + 2 = k.val + 2))]
             ring
     · intro hcontra
       exfalso
@@ -1001,7 +1001,7 @@ private lemma eq_zero_of_faceCols_combo {n : ℕ} (F : Set (CoeffVec n))
   intro k
   have hk : k = 0 ∨ k = 1 := by
     have hlt := k.isLt
-    have : k.val = 0 ∨ k.val = 1 := by omega
+    have : k.val = 0 ∨ k.val = 1 := by lia
     rcases this with hz | ho
     · left; exact Fin.ext hz
     · right; exact Fin.ext ho
@@ -1198,7 +1198,7 @@ theorem lemma62_complex_case {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
     -- Then `aff(F) ∩ P_sc = {δ*}`, and the approximating `sₙ → s*`
     -- give `δₙ ∈ aff(F) ∖ F` with `δₙ → δ*`, so `δ* ∈ ∂F`.
     have hdim0 : dim (P_sc n s_star ⊓ (affineSpan ℝ F).direction) = 0 := by
-      omega
+      lia
     have hinf : P_sc n s_star ⊓ (affineSpan ℝ F).direction = ⊥ :=
       (Submodule.finrank_eq_zero (R := ℝ) (M := CoeffVec n)).mp hdim0
     have hc : s_star ∈ closure (RootSpaceSet F)ᶜ := by

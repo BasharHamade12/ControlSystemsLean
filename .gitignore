@@ -45,3 +45,6 @@ Marp/**/*.png
 __pycache__/
 *.aux
 *.log
+
+# Local Netlify folder
+.netlify
