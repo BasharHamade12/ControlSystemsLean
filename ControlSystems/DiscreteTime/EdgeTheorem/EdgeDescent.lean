@@ -20,7 +20,7 @@ namespace CoeffBox
 Textbook: iterate `exists_proper_subface_of_boundary_point`, terminating by
 `dim aff(·)`. Real `U = P_sr`: `descend_to_exposed_edge` ends at `dim = 1`
 (an `IsExposedEdge`) or `dim = 0` (singleton face → `exists_exposed_edge_of_singleton`
-in `VertexEdge.lean`). Complex `U = P_sc`: `descend_to_exposed_face` ends below `dim = 3`.
+in `VertexEdge.lean`). Complex `U = P_sc`: `descend_to_exposed_face_with_dim` ends below `dim = 3`.
 `exists_boundary_point_in_face_rootspace[_complex]` lift face roots to the
 relative boundary (`δ ∉ intrinsicInterior`) at each step.
 -/
@@ -304,7 +304,7 @@ private lemma exists_boundary_point_in_face_rootspace {n : ℕ} (P : Polytope n)
         · apply Submodule.smul_mem (P_sr n r) t1 hv_in_Psr
       have h_not_relint : δ_bound ∉ intrinsicInterior ℝ F :=
         not_mem_intrinsicInterior_of_escapes_along_direction
-          F hF_convex δ_F hδ_F_in_F v hv_ne hv_affF_dir
+          F hF_convex δ_F hδ_F_in_F v hv_affF_dir
           S rfl hS_nonempty h_bdd_above
           t1 rfl h_t1_nonneg h_t1_mem
           t_out ht_out_pos ht_out
@@ -576,7 +576,7 @@ lemma exists_boundary_point_in_face_rootspace_complex {n : ℕ} (P : Polytope n)
         · apply Submodule.smul_mem (P_sc n s) t1 hv_in_Psc
       have h_not_relint : δ_bound ∉ intrinsicInterior ℝ F :=
         not_mem_intrinsicInterior_of_escapes_along_direction
-          F hF_convex δ_F hδ_F_in_F v hv_ne hv_affF_dir
+          F hF_convex δ_F hδ_F_in_F v hv_affF_dir
           S rfl hS_nonempty h_bdd_above
           t1 rfl h_t1_nonneg h_t1_mem
           t_out ht_out_pos ht_out
@@ -597,96 +597,6 @@ lemma exists_boundary_point_in_face_rootspace_complex {n : ℕ} (P : Polytope n)
         exact (interior_subset_intrinsicInterior (𝕜 := ℝ) (s := F)) h_int
       exact ⟨⟨hδ_F_in_F, hδ_F_root⟩, hδ_F_frontier_F, hδ_F_relint⟩
 
-/--
-If an exposed face `G` of a polytope `P` has affine dimension 0,
-then any point `x` in `G` must be one of the vertices of `P`.
--/
-lemma exposed_face_dim_zero_mem_vertices {n : ℕ} (P : Polytope n) (G : Set (CoeffVec n))
-    (hG_exp : IsExposedFace P G) (hG_dim_0 : Module.finrank ℝ (affineSpan ℝ G).direction = 0)
-    (x : CoeffVec n) (hx_in_G : x ∈ G) : x ∈ P.vertices := by
-  obtain ⟨hp, hG_eq⟩ := hG_exp
-  have hx_in_Ω : x ∈ P.Ω := (hG_eq ▸ hx_in_G).1
-  have hx_f : hp.f x = hp.c := (hG_eq ▸ hx_in_G).2
-
-  -- Step 1: Prove G = {x} (since it has dimension 0 and contains x)
-  have hG_singleton : G = {x} := by
-    ext y
-    constructor
-    · intro hy_in_G
-      have h_sub : y - x ∈ (affineSpan ℝ G).direction := by
-        apply AffineSubspace.vsub_mem_direction
-        · exact subset_affineSpan ℝ G hy_in_G
-        · exact subset_affineSpan ℝ G hx_in_G
-      have h_dir_eq_bot : (affineSpan ℝ G).direction = ⊥ :=
-        (Submodule.finrank_eq_zero (R := ℝ) (M := CoeffVec n)).mp hG_dim_0
-      rw [h_dir_eq_bot] at h_sub
-      have h_y_sub_x_zero : y - x = 0 := by simpa [Submodule.mem_bot] using h_sub
-      exact sub_eq_zero.mp h_y_sub_x_zero
-    · intro hy_eq
-      rw [hy_eq]
-      exact hx_in_G
-
-  -- Step 2: Prove there exists a vertex v where hp.f v = hp.c
-  have h_exists_v : ∃ v ∈ P.vertices, hp.f v = hp.c := by
-    by_contra h_no_vertex_eq
-    push_neg at h_no_vertex_eq
-    -- If no vertex achieves the max, then all vertices are strictly less than hp.c
-    have hv_le_c : ∀ v ∈ P.vertices, hp.f v ≤ hp.c := by
-      intro v hv
-      exact hp.upper_bound v (subset_convexHull ℝ (P.vertices : Set (CoeffVec n)) hv)
-    have h_vert_nonempty : P.vertices.Nonempty := P.nonempty
-    let f_vals : Finset ℝ := P.vertices.image (fun v => hp.f v)
-    have hf_vals_nonempty : f_vals.Nonempty := Finset.image_nonempty.mpr h_vert_nonempty
-    let M := f_vals.max' hf_vals_nonempty
-    have hM_lt_c : M < hp.c := by
-      have hM_mem : M ∈ f_vals := Finset.max'_mem f_vals hf_vals_nonempty
-      rcases Finset.mem_image.mp hM_mem with ⟨v, hv, _h_eq⟩
-      rw [← _h_eq]
-      have h_le : hp.f v ≤ hp.c := hv_le_c v hv
-      have h_ne : hp.f v ≠ hp.c := h_no_vertex_eq v hv
-      exact lt_of_le_of_ne h_le h_ne
-    have hv_le_M : ∀ v ∈ P.vertices, hp.f v ≤ M := by
-      intro v hv
-      exact Finset.le_max' f_vals (hp.f v) (Finset.mem_image.mpr ⟨v, hv, rfl⟩)
-    -- The half-space H = {y | hp.f y ≤ M} is convex and contains all vertices
-    let H : Set (CoeffVec n) := {y | hp.f y ≤ M}
-    have hH_convex : Convex ℝ H := by
-      intro y hy z hz a b ha hb hab
-      simp only [Set.mem_setOf_eq, smul_eq_mul] at *
-      calc
-        hp.f (a • y + b • z) = a * hp.f y + b * hp.f z := by simp [map_add, map_smul, smul_eq_mul]
-        _ ≤ a * M + b * M := by
-          apply add_le_add
-          · exact mul_le_mul_of_nonneg_left hy ha
-          · exact mul_le_mul_of_nonneg_left hz hb
-        _ = (a + b) * M := by rw [← add_mul]
-        _ = M := by simp [hab]
-    have h_verts_sub_H : (P.vertices : Set (CoeffVec n)) ⊆ H := by
-      intro v hv; dsimp [H]; exact hv_le_M v hv
-    -- Therefore, the entire convex hull P.Ω is contained in H
-    have hΩ_sub_H : P.Ω ⊆ H := by
-      unfold Polytope.Ω
-      exact convexHull_min h_verts_sub_H hH_convex
-    have hx_in_H : x ∈ H := hΩ_sub_H hx_in_Ω
-    dsimp [H] at hx_in_H
-    -- But x achieves hp.c, meaning hp.c ≤ M, contradicting M < hp.c
-    have h_contra : hp.c ≤ M := by rwa [hx_f] at hx_in_H
-    exact (not_lt.mpr h_contra) hM_lt_c
-
-  -- Step 3: Conclude x is that vertex
-  obtain ⟨v, hv, hv_f⟩ := h_exists_v
-  have hv_in_Ω : v ∈ P.Ω := subset_convexHull ℝ (P.vertices : Set (CoeffVec n)) hv
-  have hv_in_G : v ∈ G := by
-    rw [hG_eq]
-    exact ⟨hv_in_Ω, hv_f⟩
-  have hv_eq_x : v = x := by
-    have hv_in_singleton : v ∈ ({x} : Set (CoeffVec n)) := by
-      rw [← hG_singleton]
-      exact hv_in_G
-    exact Set.mem_singleton_iff.mp hv_in_singleton
-  rw [← hv_eq_x]
-  exact hv
-
 /-- Given an exposed face `F` of `P` with `(r : ℂ) ∈ RootSpaceSet F` and dimension ≥ 2, recursively descend to a proper exposed subface until reaching dimension 0 or 1, then extract an exposed edge. -/
 lemma descend_to_exposed_edge {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (r : ℝ)
     (F : Set (CoeffVec n)) (hF_exp : IsExposedFace P F)
@@ -704,7 +614,11 @@ lemma descend_to_exposed_edge {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (r : ℝ
     have hδ_F_Psr : δ_F ∈ PsrSet n r := mem_P_sr_of_isRoot r δ_F hδ_F_root
     have h_inter_dim : Module.finrank ℝ (meetDir n (P_sr n r) affF) ≥ 1 :=
       intersection_affine_dim_ge_one (P_sr n r) affF δ_F hδ_F_Psr
-        (subset_affineSpan ℝ F hδ_F_in_F) (P_sr_dimension r) hm_F_ge_2
+        (subset_affineSpan ℝ F hδ_F_in_F) (by
+          dsimp only [affF] at ⊢
+          have h1 : dim (P_sr n r) = n := P_sr_dimension r
+          have h2 : dim (affineSpan ℝ F).direction ≥ 2 := hm_F_ge_2
+          omega)
     obtain ⟨δ_bound, hδ_bound_inter, hδ_bound_front, hδ_bound_not_relint⟩ :=
       exists_boundary_point_in_face_rootspace P r δ_F F hF_exp hδ_F_in_F hδ_F_Psr h_inter_dim
     have hδ_bound_in_F : δ_bound ∈ F := hδ_bound_inter.1
@@ -749,8 +663,12 @@ lemma descend_to_exposed_face_with_dim {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
   have hdim_Psc : Module.finrank ℝ (P_sc n s) = n - 1 :=
     P_sc_dimension hn s hcomplex
   have h_inter_dim : Module.finrank ℝ (meetDir n (P_sc n s) affF) ≥ 1 :=
-    intersection_affine_dim_ge_one_complex (P_sc n s) affF δ_F hδ_F_Psc
-      (subset_affineSpan ℝ F hδ_F_in_F) hdim_Psc hF_dim_ge_3
+    intersection_affine_dim_ge_one (P_sc n s) affF δ_F hδ_F_Psc
+      (subset_affineSpan ℝ F hδ_F_in_F) (by
+        dsimp only [affF] at ⊢
+        have h1 : dim (P_sc n s) = n - 1 := hdim_Psc
+        have h2 : dim (affineSpan ℝ F).direction ≥ 3 := hF_dim_ge_3
+        omega)
   obtain ⟨δ_bound, hδ_bound_inter, hδ_bound_front, hδ_bound_not_relint⟩ :=
     exists_boundary_point_in_face_rootspace_complex P s δ_F F hF_exp hδ_F_in_F hδ_F_Psc h_inter_dim
   have hδ_bound_in_F : δ_bound ∈ F := hδ_bound_inter.1
@@ -768,16 +686,6 @@ lemma descend_to_exposed_face_with_dim {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
   termination_by Module.finrank ℝ (affineSpan ℝ F).direction
   decreasing_by exact hG_dim_lt
 
-/-- Compatibility wrapper when only the face and root membership are needed. -/
-lemma descend_to_exposed_face {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
-    (hcomplex : s.im ≠ 0) (F : Set (CoeffVec n)) (hF_exp : IsExposedFace P F)
-    (hs_F : s ∈ RootSpaceSet F)
-    (hF_dim_ge_3 : Module.finrank ℝ (affineSpan ℝ F).direction ≥ 3) :
-    ∃ F', IsExposedFace P F' ∧ s ∈ RootSpaceSet F' := by
-  obtain ⟨F', hF'_exp, hs_F', _⟩ :=
-    descend_to_exposed_face_with_dim hn P s hcomplex F hF_exp hs_F hF_dim_ge_3
-  exact ⟨F', hF'_exp, hs_F'⟩
-
 /-- Given a boundary point δ_bound ∈ P.Ω that lies in P_sr, find an exposed edge E
   of P.Ω such that (r : ℂ) ∈ RootSpaceSet E.
 
@@ -787,7 +695,7 @@ lemma descend_to_exposed_face {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ
   For dim(F) = 0 (a singleton) it uses `exists_exposed_edge_of_singleton`.
 -/
 lemma exists_exposed_edge_through_vertex {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (r : ℝ) (δ_bound : CoeffVec n)
-    (hδ_bound_in_Ω : δ_bound ∈ P.Ω) (hδ_bound_front : δ_bound ∈ frontier P.Ω)
+    (hδ_bound_front : δ_bound ∈ frontier P.Ω)
     (hδ_bound_Psr : δ_bound ∈ (P_sr n r : Set (CoeffVec n)))
     (hdir_ne0 : Module.finrank ℝ (affineSpan ℝ P.Ω).direction ≠ 0) :
     ∃ E, IsExposedEdge P E ∧ (r : ℂ) ∈ RootSpaceSet E := by

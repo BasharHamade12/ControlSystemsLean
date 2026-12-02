@@ -128,7 +128,7 @@ What is assembled here from the formalized lemmas:
 - `edge_real`: real `s ∈ R(Ω)` lies in `R(E)` for an exposed edge
   (Lemma 6.1, real case) — hence real boundary points need only edges.
 - `edge_face_complex`: non-real `s ∈ R(Ω)` lies in `R(F)` for an exposed
-  face, descended to `dim aff(F) ≤ 2` (Lemma 6.1 + `descend_to_exposed_face`).
+  face, descended to `dim aff(F) ≤ 2` (Lemma 6.1 + `descend_to_exposed_face_with_dim`).
 - `face_boundary_subset`: for 2-dimensional exposed `F`,
   `∂ R(F) ⊆ R(relativeBoundary F)` (Lemma 6.2).
 The full boundary-to-edge statement is `edge_theorem` below. Real boundary
@@ -149,7 +149,7 @@ theorem edge_real {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
 
 /-- Complex case to a face: a non-real root in `R(Ω)` lies in `R(F)`
 for an exposed face (Lemma 6.1, complex case). Feeding `F` to
-`descend_to_exposed_face` lowers `dim aff(F)` below 3; feeding a
+`descend_to_exposed_face_with_dim` lowers `dim aff(F)` below 3; feeding a
 2-dimensional face to Lemma 6.2 (`face_boundary_subset`) moves boundary
 roots to `R(relativeBoundary F)`. -/
 theorem edge_face_complex {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
@@ -161,11 +161,11 @@ theorem edge_face_complex {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
 
 /-- Lemma 6.2 restated for the assembly: face-boundary roots lie on the
 relative boundary (`∂F` in the textbook). -/
-theorem face_boundary_subset {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
+theorem face_boundary_subset {n : ℕ} (P : Polytope n)
     (F : Set (CoeffVec n)) (hF_exp : IsExposedFace P F)
     (hF_dim_2 : dim (affineSpan ℝ F).direction = 2) :
     frontier (RootSpaceSet F) ⊆ RootSpaceSet (relativeBoundary F) :=
-  lemma62 hn P F hF_exp hF_dim_2
+  lemma62 P F hF_exp hF_dim_2
 
 
 /-- A root on an exposed face of dimension at most one is a root on an exposed
@@ -229,7 +229,7 @@ theorem edge_theorem {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
         change s ∈ closure (RootSpaceSet F) \ interior (RootSpaceSet F)
         exact ⟨hsF_mem, hsF_not_int⟩
       have hs_rel : s ∈ RootSpaceSet (relativeBoundary F) :=
-        face_boundary_subset hn P F hF_exp hdim2 hsF_front
+        face_boundary_subset P F hF_exp hdim2 hsF_front
       obtain ⟨δ, hδrel, hδroot⟩ := hs_rel
       have hδF : δ ∈ F := hδrel.1
       have hδ_not_relint : δ ∉ intrinsicInterior ℝ F := hδrel.2
@@ -269,16 +269,6 @@ needed for the theorem: `edge_theorem` confines `frontier (RootSpace P)` to thes
 root spaces. -/
 def EdgewiseSchur {n : ℕ} (P : Polytope n) : Prop :=
   ∀ E, IsExposedEdge P E → RootSpaceSet E ⊆ { z : ℂ | ‖z‖ < 1 }
-
-
-theorem edge_theorem_union {n : ℕ} (hn : n ≥ 1) (P : Polytope n) (s : ℂ)
-    (hleading : ∀ v ∈ P.vertices, 0 < v (Fin.last n))
-    (hs : s ∈ frontier (RootSpace P))
-    (hdir_ne0 : Module.finrank ℝ ↥(affineSpan ℝ P.Ω).direction ≠ 0) :
-    s ∈ ⋃ (E : Set (CoeffVec n)) (_ : IsExposedEdge P E), RootSpaceSet E := by
-  obtain ⟨E, hE, hsE⟩ := edge_theorem hn P s hleading hs hdir_ne0
-  exact mem_iUnion₂.mpr ⟨E, hE, hsE⟩
-
 
 /-- Cauchy-type root bound: if the leading coefficient of `δ` is at least `Δ > 0` and
 every coefficient is bounded by `Mv` in absolute value, then every complex root `s` of

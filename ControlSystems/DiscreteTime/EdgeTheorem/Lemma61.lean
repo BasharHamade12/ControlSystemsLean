@@ -6,6 +6,7 @@ public import ControlSystems.DiscreteTime.EdgeTheorem.PreliminaryLemmas
 public import ControlSystems.DiscreteTime.EdgeTheorem.ExposedFaceLemmas
 public import ControlSystems.DiscreteTime.EdgeTheorem.SubfaceConstruction
 public import ControlSystems.DiscreteTime.EdgeTheorem.EdgeDescent
+public import ControlSystems.DiscreteTime.EdgeTheorem.VertexEdge
 
 
 @[expose] public section
@@ -25,103 +26,6 @@ in positive dimension, giving a boundary point; Hahn-Banach yields an
 exposed face; descent (`EdgeDescent`) lowers `dim aff(F)` to 1 (real)
 or at most 2 (complex). See `lemma61_real`, `lemma61_complex`, `lemma61`.
 -/
-
-/-- If the affine dimension of P.Ω equals 1, then P.Ω is itself an exposed edge.
-    Requires n ≥ 1 because IsExposedEdge is impossible when n = 0. -/
-lemma polytope_dim1_is_exposed_edge {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
-    (hm : Module.finrank ℝ (affineSpan ℝ P.Ω).direction = 1) :
-    IsExposedEdge P P.Ω := by
-  have h_pos : 0 < Module.finrank ℝ (affineSpan ℝ P.Ω).direction := by
-    rw [hm]; omega
-  have h_nontriv_dir : Nontrivial (affineSpan ℝ P.Ω).direction :=
-    Module.nontrivial_of_finrank_pos h_pos
-  have h_nonzero_dir : ∃ d : (affineSpan ℝ P.Ω).direction, d ≠ 0 := by
-    exact exists_ne (0 : (affineSpan ℝ P.Ω).direction)
-  obtain ⟨d, hd⟩ := h_nonzero_dir
-  let d_val : CoeffVec n := d.val
-  have hd_val_ne_zero : d_val ≠ 0 := Subtype.coe_ne_coe.mpr hd
-  have h_two : n + 1 ≥ 2 := by omega
-  have h_exists_k : ∃ k : Fin (n+1), d_val k ≠ 0 := by
-    by_contra h_no_k
-    push_neg at h_no_k
-    apply hd_val_ne_zero
-    ext i
-    exact h_no_k i
-  obtain ⟨k, hk⟩ := h_exists_k
-  have h_exists_j : ∃ j : Fin (n+1), j ≠ k := by
-    have hNontriv : Nontrivial (Fin (n+1)) := by
-      have h0ne1 : (0 : Fin (n+1)) ≠ 1 := by
-        intro h; have := congrArg Fin.val h; simp at this; omega
-      exact ⟨⟨0, 1, h0ne1⟩⟩
-    exact exists_ne k
-  obtain ⟨j, hj⟩ := h_exists_j
-  let f : CoeffVec n →ₗ[ℝ] ℝ :=
-    if h_dj : d_val j = 0 then LinearMap.proj j
-    else (d_val j) • LinearMap.proj k - (d_val k) • LinearMap.proj j
-  have hf_d_val : f d_val = 0 := by
-    dsimp [f]
-    by_cases h_dj : d_val j = 0
-    · simp [h_dj]
-    · simp [h_dj, LinearMap.proj_apply]; ring
-  have hf_nonzero : f ≠ 0 := by
-    by_cases h_dj : d_val j = 0
-    · intro hzero
-      have h := congrArg (fun g : CoeffVec n →ₗ[ℝ] ℝ =>
-        g (fun i : Fin (n+1) => if i = j then 1 else 0)) hzero
-      have hval : (1 : ℝ) = 0 := by
-        simpa [f, h_dj, LinearMap.proj_apply] using h
-      linarith
-    · intro hzero
-      have h := congrArg (fun g : CoeffVec n →ₗ[ℝ] ℝ =>
-        g (fun i : Fin (n+1) => if i = k then 1 else 0)) hzero
-      have hval : d_val j = 0 := by
-        simpa [f, h_dj, LinearMap.proj_apply, hj] using h
-      exact h_dj hval
-  have hf_dir : ∀ v ∈ (affineSpan ℝ P.Ω).direction, f v = 0 := by
-    intro v hv
-    have h_dir_span : (affineSpan ℝ P.Ω).direction = Submodule.span ℝ {d_val} := by
-      refine (Submodule.eq_of_le_of_finrank_eq ?_ ?_).symm
-      · exact (Submodule.span_singleton_le_iff_mem d_val (affineSpan ℝ P.Ω).direction).mpr d.2
-      · rw [hm, finrank_span_singleton hd_val_ne_zero]
-    rw [h_dir_span] at hv
-    rcases Submodule.mem_span_singleton.mp hv with ⟨μ, hμ⟩
-    rw [← hμ, map_smul, hf_d_val, smul_zero]
-  obtain ⟨δ0, hδ0_relint⟩ := polytope_relint_nonempty P
-  have hδ0_in_Ω : δ0 ∈ P.Ω := intrinsicInterior_subset hδ0_relint
-  have hf_const : ∀ x ∈ affineSpan ℝ P.Ω, f x = f δ0 := by
-    intro x hx
-    have hδ0_span : δ0 ∈ affineSpan ℝ P.Ω := subset_affineSpan ℝ P.Ω hδ0_in_Ω
-    have h_diff : (x -ᵥ δ0 : CoeffVec n) ∈ (affineSpan ℝ P.Ω).direction :=
-      AffineSubspace.vsub_mem_direction hx hδ0_span
-    calc
-      f x = f ((x - δ0) + δ0) := by abel_nf
-      _ = f (x - δ0) + f δ0 := by simp
-      _ = f (x -ᵥ δ0) + f δ0 := by rw [vsub_eq_sub]
-      _ = 0 + f δ0 := by rw [hf_dir (x -ᵥ δ0) h_diff]
-      _ = f δ0 := by simp
-  let c := f δ0
-  have h_touches : ∃ x ∈ P.Ω, f x = c := ⟨δ0, hδ0_in_Ω, rfl⟩
-  have h_upper_bound : ∀ x ∈ P.Ω, f x ≤ c := by
-    intro x hx
-    have hx_span : x ∈ affineSpan ℝ P.Ω := subset_affineSpan ℝ P.Ω hx
-    have : f x = c := hf_const x hx_span
-    rw [this]
-  let hp : SupportingHyperplane P :=
-    { f := f
-      c := c
-      nonzero := hf_nonzero
-      upper_bound := h_upper_bound
-      touches := h_touches
-    }
-  have h_exposed : P.Ω = ExposedFace hp := by
-    ext x; constructor
-    · intro hx; refine ⟨hx, ?_⟩
-      have hx_span : x ∈ affineSpan ℝ P.Ω := subset_affineSpan ℝ P.Ω hx
-      exact hf_const x hx_span
-    · intro hx; exact hx.1
-  have h_dir_finrank : Module.finrank ℝ (affineSpan ℝ (ExposedFace hp)).direction = 1 := by
-    rw [← h_exposed, hm]
-  exact ⟨hp, h_exposed, h_dir_finrank⟩
 
 /-- Real case of Lemma 6.1: If `s` is a real root of `P` (i.e., `s.im = 0`), then there exists an exposed edge `E` of `P` such that `s ∈ RootSpaceSet E`. -/
 theorem lemma61_real (hn : n ≥ 1) (P : Polytope n) (s : ℂ) (hs : s ∈ RootSpace P)
@@ -146,7 +50,11 @@ theorem lemma61_real (hn : n ≥ 1) (P : Polytope n) (s : ℂ) (hs : s ∈ RootS
     have hδ_aff : δ ∈ affΩ := subset_affineSpan ℝ P.Ω hδ_in_Ω
     let dir' := meetDir n U affΩ
     have hA_dim : Module.finrank ℝ (↥dir') ≥ 1 :=
-      intersection_affine_dim_ge_one U affΩ δ hδ_in_Psr hδ_aff hdim_Psr hm
+      intersection_affine_dim_ge_one U affΩ δ hδ_in_Psr hδ_aff (by
+        dsimp only [affΩ] at ⊢
+        have h1 : dim U = n := hdim_Psr
+        have h2 : dim (affineSpan ℝ (P.Ω)).direction ≥ 2 := hm
+        omega)
     have h_boundary_root : ∃ δ_bound, δ_bound ∈ (P_sr n s.re : Set (CoeffVec n)) ∩ frontier P.Ω :=
       exists_boundary_point_in_Psr P s.re δ hδ_in_Ω hδ_in_Psr affΩ hδ_aff hA_dim
     obtain ⟨δ_bound, hδ_bound⟩ := h_boundary_root
@@ -166,10 +74,8 @@ theorem lemma61_real (hn : n ≥ 1) (P : Polytope n) (s : ℂ) (hs : s ∈ RootS
         rw [hs_real]
         exact hs_in_RF
       · -- F has dim 0: singleton face. Fall back to exists_exposed_edge_through_vertex.
-        have hδ_bound_in_Ω : δ_bound ∈ P.Ω :=
-          frontier_point_in_Ω P δ_bound hδ_bound_front
         obtain ⟨E, hE_edge, hs_re_RF⟩ :=
-          exists_exposed_edge_through_vertex hn P s.re δ_bound hδ_bound_in_Ω hδ_bound_front hδ_bound_Psr
+          exists_exposed_edge_through_vertex hn P s.re δ_bound hδ_bound_front hδ_bound_Psr
             hdir_ne0
         use E, hE_edge
         rw [hs_real]
@@ -178,7 +84,7 @@ theorem lemma61_real (hn : n ≥ 1) (P : Polytope n) (s : ℂ) (hs : s ∈ RootS
     · omega
     · have hm1 : m = 1 := by omega
       have h_Ω_is_edge : IsExposedEdge P P.Ω :=
-        polytope_dim1_is_exposed_edge hn P hm1
+        exposed_edge_of_dir_one hn P hm1
       refine ⟨P.Ω, h_Ω_is_edge, ?_⟩
       rw [hs_real]
       exact rootspace_mem_of_eval_zero s.re δ
@@ -224,8 +130,11 @@ theorem lemma61_complex_with_dim (hn : n ≥ 1) (P : Polytope n) (s : ℂ) (hs :
     have hδ_aff : δ ∈ affΩ := subset_affineSpan ℝ P.Ω hδ_in_Ω
     let dir' := meetDir n (P_sc n s) affΩ
     have hA_dim : Module.finrank ℝ (↥dir') ≥ 1 :=
-      intersection_affine_dim_ge_one_complex (P_sc n s) affΩ δ hδ_in_Psc hδ_aff
-        hdim_Psc hmm3'
+      intersection_affine_dim_ge_one (P_sc n s) affΩ δ hδ_in_Psc hδ_aff (by
+        dsimp only [affΩ] at ⊢
+        have h1 : dim (P_sc n s) = n - 1 := hdim_Psc
+        have h2 : dim (affineSpan ℝ (P.Ω)).direction ≥ 3 := hmm3'
+        omega)
     obtain ⟨δ_bound, hδ_bound⟩ :=
       exists_boundary_point_in_Psc P s δ hδ_in_Ω hδ_in_Psc affΩ hδ_aff hA_dim
     have hδ_bound_front : δ_bound ∈ frontier P.Ω := hδ_bound.2

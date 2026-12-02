@@ -7,24 +7,59 @@ public import Mathlib.Analysis.Polynomial.MahlerMeasure
 @[expose] public section
 
 /-! # The pendulum example: the Edge Theorem's hypothesis fails
-`Den` fills `box` over `t ∈ [−0.001, 0.001]` m; every member of the family is unstable. -/
+
+`matrices_math.md` derives the closed loop of the wheel-actuated inverted
+pendulum as `G = Num / Den`, with
+
+  `Den(z) = z⁴ − 3.542176 z³ + 11.097576 z² − 6.998276 z + 0.953234`
+
+at the nominal arm length `l = 0.075` m.  Its pole moduli are
+`(0.1904, 0.5633, 2.9814, 2.9814)`, so the loop is **not** Schur stable.
+
+Allowing a `±1` mm arm-length tolerance makes the coefficients sweep the box
+`box`, with `c₀ ∈ [0.868063, 1.040940]`, `c₁ ∈ [-7.231386, -6.771815]`,
+`c₂ ∈ [10.914420, 11.286025]`, `c₃ ∈ [-3.549821, -3.534739]` and `c₄ = 1`;
+`PPend` is the polytope spanned by its corners, and `box_eq_hull` proves that
+its points are exactly `box`.  The concrete transfer function
+`G` of the Julia model is shown to have the numerator and denominator above
+(`G_num`, `G_denom`), and then every member of the family is proved unstable
+(`famPend_not_schur`).  Consequently the Edge Theorem's edge-wise hypothesis
+fails on `PPend` (`not_edgewiseSchur`), which is the point of the example;
+`famPend_schur_iff` records that, for this family, stability of every member is
+equivalent to edge-wise stability (the general forward implication is
+`edge_theorem_to_schur_stability`).
+
+No member of the family with coefficients in this box is stable:
+`famPend_not_schur` shows that `δ₂ ≥ 10.914420 > 6` already forces a pole
+outside the disc.  A stable example is the book's Example 6.2
+(`Example62.lean`), a different loop.
+
+The intervals `bnd` are the outer enclosure computed from the Julia model;
+they are data, not derived in Lean. -/
 
 namespace CoeffBox.PendulumFamily
 
 /-! ## 1. The coefficient box and its polytope -/
 
-/-- Coefficient intervals `(c₀, …, c₄)` ascending; the last is pinned to `1`. -/
+/-- Coefficient intervals `(c₀, …, c₄)` ascending; the last is pinned to `1`:
+`[0.868063, 1.040940]`, `[-7.231386, -6.771815]`, `[10.914420, 11.286025]`,
+`[-3.549821, -3.534739]`, `[1, 1]`. -/
 noncomputable def bnd : Fin 5 → ℝ × ℝ :=
   ![(0.868063, 1.040940), (-7.231386, -6.771815), (10.914420, 11.286025),
     (-3.549821, -3.534739), (1, 1)]
 
-/-- Lower endpoint of interval `j`. -/
+/-- Lower endpoint of interval `j`: `lo 0 = 0.868063`, `lo 1 = -7.231386`,
+`lo 2 = 10.914420`, `lo 3 = -3.549821`, `lo 4 = 1`. -/
 noncomputable def lo (j : Fin 5) : ℝ := (bnd j).1
 
-/-- Upper endpoint of interval `j`. -/
+/-- Upper endpoint of interval `j`: `hi 0 = 1.040940`, `hi 1 = -6.771815`,
+`hi 2 = 11.286025`, `hi 3 = -3.534739`, `hi 4 = 1`. -/
 noncomputable def hi (j : Fin 5) : ℝ := (bnd j).2
 
-/-- The coefficient box of the `±1 mm` arm-length tolerance. -/
+/-- The coefficient box of the `±1 mm` arm-length tolerance: all
+`δ = (c₀, c₁, c₂, c₃, c₄)` with `c₀ ∈ [0.868063, 1.040940]`,
+`c₁ ∈ [-7.231386, -6.771815]`, `c₂ ∈ [10.914420, 11.286025]`,
+`c₃ ∈ [-3.549821, -3.534739]` and `c₄ = 1`. -/
 def box : Set (CoeffVec 4) := {δ | ∀ j : Fin 5, lo j ≤ δ j ∧ δ j ≤ hi j}
 
 /-- The box pins the leading coefficient to `1`. -/
@@ -119,7 +154,8 @@ theorem leading_pos : ∀ v ∈ PPend.vertices, 0 < v (Fin.last 4) := by
   rw [show (Fin.last 4 : Fin 5) = 4 from rfl]
   split <;> simp [lo, hi, bnd]
 
-/-- `PPend` spans a segment, so `dir ≠ 0`. -/
+/-- Two corners differ in their constant coefficient, so the direction of
+`affineSpan ℝ PPend.Ω` is nontrivial and has nonzero dimension. -/
 theorem dir_ne0 : Module.finrank ℝ ↥(affineSpan ℝ PPend.Ω).direction ≠ 0 := by
   have hne : (affineSpan ℝ PPend.Ω).direction ≠ ⊥ := by
     intro hbot
@@ -136,9 +172,8 @@ theorem dir_ne0 : Module.finrank ℝ ↥(affineSpan ℝ PPend.Ω).direction ≠ 
     have e2 : corner (fun _ => (0 : Fin 2)) 0 = lo 0 := by simp [corner]
     rw [e1, e2] at hcoord
     norm_num [lo, hi, bnd] at hcoord
-  have hfin : 1 ≤ Module.finrank ℝ ↥(affineSpan ℝ PPend.Ω).direction :=
-    Submodule.one_le_finrank_iff.mpr hne
-  lia
+  intro h
+  exact hne ((Submodule.finrank_eq_zero (R := ℝ) (M := CoeffVec 4)).mp h)
 
 /-! ## 2. The characteristic polynomial and the family -/
 
@@ -219,7 +254,8 @@ theorem exists_famPend {δ : CoeffVec 4} (hδ : δ ∈ box) :
 
 /-! ## 3. The transfer function of `matrices.jl` -/
 
-/-- Design point `l = 0.075 m`, ascending order. -/
+/-- Design point `l = 0.075 m`, ascending order:
+`(0.953234, -6.998276, 11.097576, -3.542176, 1)`. -/
 noncomputable def pNom : CoeffVec 4 := ![0.953234, -6.998276, 11.097576, -3.542176, 1]
 
 /-- The design point lies in the box. -/
@@ -227,11 +263,22 @@ theorem pNom_mem : pNom ∈ box := by
   intro j
   fin_cases j <;> simp [pNom, lo, hi, bnd] <;> norm_num
 
+/-- `Num(z) = z³ − 2.271088 z² + 5.525405 z − 2.999138`, over `ℚ` before mapping to `ℂ`. -/
+noncomputable def numJuliaQ : Polynomial ℚ :=
+  Polynomial.X ^ 3 - Polynomial.C (2.271088 : ℚ) * Polynomial.X ^ 2
+    + Polynomial.C (5.525405 : ℚ) * Polynomial.X - Polynomial.C (2.999138 : ℚ)
+
 /-- `Num(z) = z³ − 2.271088 z² + 5.525405 z − 2.999138` at `t = 0`. -/
 noncomputable def numJulia : Polynomial ℂ :=
-  Polynomial.X ^ 3 - Polynomial.C ((2.271088 : ℝ) : ℂ) * Polynomial.X ^ 2
-    + Polynomial.C ((5.525405 : ℝ) : ℂ) * Polynomial.X
-    - Polynomial.C ((2.999138 : ℝ) : ℂ)
+  Polynomial.map (algebraMap ℚ ℂ) numJuliaQ
+
+
+/-- `Den(z) = z⁴ − 3.542176 z³ + 11.097576 z² − 6.998276 z + 0.953234`, over `ℚ`
+before mapping to `ℂ`. -/
+noncomputable def denJuliaQ : Polynomial ℚ :=
+  Polynomial.X ^ 4 - Polynomial.C (3.542176 : ℚ) * Polynomial.X ^ 3
+    + Polynomial.C (11.097576 : ℚ) * Polynomial.X ^ 2
+    - Polynomial.C (6.998276 : ℚ) * Polynomial.X + Polynomial.C (0.953234 : ℚ)
 
 /-- `Den(z) = z⁴ − 3.542176 z³ + 11.097576 z² − 6.998276 z + 0.953234` at `t = 0`. -/
 noncomputable def denJulia : Polynomial ℂ := chi pNom
@@ -244,58 +291,19 @@ noncomputable def G : TransferFunction :=
 theorem denJulia_monic : denJulia.Monic :=
   chi_monic (by simp [pNom])
 
-/-- `Den` expanded, as recorded in `matrices_math.md`. -/
-theorem denJulia_eq :
-    denJulia = Polynomial.X ^ 4 - Polynomial.C ((3.542176 : ℝ) : ℂ) * Polynomial.X ^ 3
-      + Polynomial.C ((11.097576 : ℝ) : ℂ) * Polynomial.X ^ 2
-      - Polynomial.C ((6.998276 : ℝ) : ℂ) * Polynomial.X
-      + Polynomial.C ((0.953234 : ℝ) : ℂ) := by
-  ext k
-  rw [denJulia, coeff_chi]
-  rcases Nat.lt_or_ge k 5 with h | h
-  · rw [dif_pos h]
-    interval_cases k <;>
-      simp [pNom, Polynomial.coeff_add, Polynomial.coeff_sub, Polynomial.coeff_C_mul,
-        Polynomial.coeff_X_pow, Polynomial.coeff_C]
-  · rw [dif_neg (by lia)]
-    symm
-    apply Polynomial.coeff_eq_zero_of_natDegree_lt
-    have hdeg : (Polynomial.X ^ 4 - Polynomial.C ((3.542176 : ℝ) : ℂ) * Polynomial.X ^ 3
-        + Polynomial.C ((11.097576 : ℝ) : ℂ) * Polynomial.X ^ 2
-        - Polynomial.C ((6.998276 : ℝ) : ℂ) * Polynomial.X
-        + Polynomial.C ((0.953234 : ℝ) : ℂ)).natDegree ≤ 4 := by compute_degree!
-    lia
-
 /-! ### Coprimality of `Num` and `Den`
-`gcd Num Den = 1` via a Bézout identity over `ℚ`. -/
 
-private noncomputable def numJuliaQ : Polynomial ℚ :=
-  Polynomial.X ^ 3 - Polynomial.C (2.271088 : ℚ) * Polynomial.X ^ 2
-    + Polynomial.C (5.525405 : ℚ) * Polynomial.X - Polynomial.C (2.999138 : ℚ)
+`Num` and `Den` are coprime, so `G.denom = Den` with no cancellation.  The
+proof is an explicit extended-Euclid identity over `ℚ`: `bezoutS` and
+`bezoutT` are Bézout coefficients of degrees `≤ 3` and `≤ 2`, and
+`bezout_Q` verifies `bezoutS * numJuliaQ + bezoutT * denJuliaQ = 1` by
+evaluating both sides — polynomials of degree `≤ 6` — at the seven points
+`0, …, 6`.  The large rational constants are the exact output of the
+extended Euclidean algorithm, kept in closed form so that the identity is
+checked by `norm_num` rather than by computation. -/
 
-private noncomputable def denJuliaQ : Polynomial ℚ :=
-  Polynomial.X ^ 4 - Polynomial.C (3.542176 : ℚ) * Polynomial.X ^ 3
-    + Polynomial.C (11.097576 : ℚ) * Polynomial.X ^ 2
-    - Polynomial.C (6.998276 : ℚ) * Polynomial.X + Polynomial.C (0.953234 : ℚ)
-
-private theorem numJulia_eq_map : numJulia = numJuliaQ.map (algebraMap ℚ ℂ) := by
-  ext k
-  simp only [numJulia, numJuliaQ, Polynomial.coeff_map]
-  rcases Nat.lt_or_ge k 4 with h | h
-  · interval_cases k <;>
-      simp [Polynomial.coeff_add, Polynomial.coeff_sub, Polynomial.coeff_C_mul,
-        Polynomial.coeff_X_pow, Polynomial.coeff_C] <;> norm_num
-  · have h2 : (Polynomial.X ^ 3 - Polynomial.C ((2.271088 : ℝ) : ℂ) * Polynomial.X ^ 2
-        + Polynomial.C ((5.525405 : ℝ) : ℂ) * Polynomial.X
-        - Polynomial.C ((2.999138 : ℝ) : ℂ)).natDegree ≤ 3 := by compute_degree!
-    have h1 : (Polynomial.X ^ 3 - Polynomial.C (2.271088 : ℚ) * Polynomial.X ^ 2
-        + Polynomial.C (5.525405 : ℚ) * Polynomial.X
-        - Polynomial.C (2.999138 : ℚ)).natDegree ≤ 3 := by compute_degree!
-    rw [Polynomial.coeff_eq_zero_of_natDegree_lt (p := _) (by lia),
-      Polynomial.coeff_eq_zero_of_natDegree_lt (p := _) (by lia)]
-    simp
-
-private theorem denJulia_eq_map : denJulia = denJuliaQ.map (algebraMap ℚ ℂ) := by
+/-- The denominator is the image of the rational quartic `denJuliaQ`. -/
+theorem denJulia_eq_map : denJulia = denJuliaQ.map (algebraMap ℚ ℂ) := by
   ext k
   rw [denJulia, coeff_chi, Polynomial.coeff_map]
   rcases Nat.lt_or_ge k 5 with h | h
@@ -325,32 +333,20 @@ private noncomputable def bezoutT : Polynomial ℚ :=
   + Polynomial.C (288987026532270570880122270188500000 /
       98729913165383923571644277477209693)
 
-private theorem deg_bezoutS : bezoutS.natDegree ≤ 3 := by
-  unfold bezoutS
-  compute_degree!
-
-private theorem deg_numJuliaQ : numJuliaQ.natDegree ≤ 3 := by
-  unfold numJuliaQ
-  compute_degree!
-
-private theorem deg_bezoutT : bezoutT.natDegree ≤ 2 := by
-  unfold bezoutT
-  compute_degree!
-
-private theorem deg_denJuliaQ : denJuliaQ.natDegree ≤ 4 := by
-  unfold denJuliaQ
-  compute_degree!
-
 private theorem deg_bezout :
     (bezoutS * numJuliaQ + bezoutT * denJuliaQ).natDegree ≤ 6 := by
+  have hS : bezoutS.natDegree ≤ 3 := by unfold bezoutS; compute_degree!
+  have hN : numJuliaQ.natDegree ≤ 3 := by unfold numJuliaQ; compute_degree!
+  have hT : bezoutT.natDegree ≤ 2 := by unfold bezoutT; compute_degree!
+  have hD : denJuliaQ.natDegree ≤ 4 := by unfold denJuliaQ; compute_degree!
   have h1 : (bezoutS * numJuliaQ).natDegree ≤ 6 :=
     calc (bezoutS * numJuliaQ).natDegree
         ≤ bezoutS.natDegree + numJuliaQ.natDegree := Polynomial.natDegree_mul_le
-      _ ≤ 3 + 3 := by have h1 := deg_bezoutS; have h2 := deg_numJuliaQ; lia
+      _ ≤ 3 + 3 := by lia
   have h2 : (bezoutT * denJuliaQ).natDegree ≤ 6 :=
     calc (bezoutT * denJuliaQ).natDegree
         ≤ bezoutT.natDegree + denJuliaQ.natDegree := Polynomial.natDegree_mul_le
-      _ ≤ 2 + 4 := by have h1 := deg_bezoutT; have h2 := deg_denJuliaQ; lia
+      _ ≤ 2 + 4 := by lia
   calc (bezoutS * numJuliaQ + bezoutT * denJuliaQ).natDegree
       ≤ max (bezoutS * numJuliaQ).natDegree (bezoutT * denJuliaQ).natDegree :=
         Polynomial.natDegree_add_le _ _
@@ -376,7 +372,7 @@ private theorem bezout_C :
     (bezoutS.map (algebraMap ℚ ℂ)) * numJulia
       + (bezoutT.map (algebraMap ℚ ℂ)) * denJulia = 1 := by
   have h := congrArg (Polynomial.map (algebraMap ℚ ℂ)) bezout_Q
-  simpa [numJulia_eq_map, denJulia_eq_map, Polynomial.map_add, Polynomial.map_mul] using h
+  simpa [numJulia, denJulia_eq_map, Polynomial.map_add, Polynomial.map_mul] using h
 
 /-- `Num` and `Den` are coprime. -/
 theorem gcd_numJulia_denJulia : gcd numJulia denJulia = 1 := by
@@ -404,11 +400,6 @@ theorem G_num : G.num = numJulia := by
   unfold G TransferFunction.ofPolys TransferFunction.num
   rw [RatFunc.mk_eq_div, RatFunc.num_div, gcd_numJulia_denJulia]
   simp [EuclideanDomain.div_one, denJulia_monic.leadingCoeff]
-
-/-- The pole polynomial is a quartic, not a simplified factor. -/
-theorem G_denom_natDegree : G.denom.natDegree = 4 := by
-  rw [G_denom]
-  exact chi_natDegree (by simp [pNom])
 
 /-- `G` is a member of the pole-polynomial family. -/
 theorem G_mem : G ∈ FamPend := by
@@ -457,7 +448,7 @@ theorem famPend_not_schur {H : TransferFunction} (hH : H ∈ FamPend) :
     exact h
   linarith [le_abs_self (δ 2)]
 
-/-! ## 5.the Edge Theorem's hypothesis fails -/
+/-! ## 5. The Edge Theorem's hypothesis fails -/
 
 /-- The Edge Theorem: edge-wise stability makes every member stable. -/
 theorem schur_of_edgewiseSchur (hEdge : EdgewiseSchur PPend) {H : TransferFunction}
@@ -513,9 +504,8 @@ theorem exists_box_root_outside_disc :
 /-- **Step 3.** Some member is not Schur stable — the `∃` form that step 2 yields; the
 stronger `∀` is `famPend_not_schur`. -/
 theorem exists_famPend_not_schur : ∃ H ∈ FamPend, ¬ H.IsSchurStable := by
-  by_contra h
-  push_neg at h
-  exact not_edgewiseSchur (edgewiseSchur_of_forall_schur h)
+  obtain ⟨H, hHFam, -⟩ := exists_famPend pNom_mem
+  exact ⟨H, hHFam, famPend_not_schur hHFam⟩
 
 /-- `G` is not Schur stable. -/
 theorem G_not_schur : ¬ G.IsSchurStable :=

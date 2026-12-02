@@ -330,155 +330,6 @@ lemma isExposedFace_subset_Ω {n : ℕ} {P : Polytope n} {F : Set (CoeffVec n)}
     (hF : IsExposedFace P F) : F ⊆ P.Ω := by
   obtain ⟨hp, rfl⟩ := hF; exact Set.inter_subset_left
 
-/-- If a point lies on the frontier of an exposed face of a polytope,
-    it also lies on the frontier of the polytope itself. -/
-lemma frontier_of_exposed_face_implies_frontier_of_polytope {n : ℕ} (P : Polytope n)
-    (F : Set (CoeffVec n)) (hpF : SupportingHyperplane P) (hF_expr : F = ExposedFace hpF)
-    (δ_bound : CoeffVec n) (hδ_bound_in_F : δ_bound ∈ F) (_hδ_bound_front : δ_bound ∈ frontier F) :
-    δ_bound ∈ frontier P.Ω := by
-  have h_not_interior : δ_bound ∉ interior P.Ω := by
-    intro h_int
-    have hx_support : hpF.f δ_bound = hpF.c := by
-      have : δ_bound ∈ ExposedFace hpF := hF_expr ▸ hδ_bound_in_F
-      exact this.2
-    have h_exists_pos_dir : ∃ w : CoeffVec n, hpF.f w > 0 := by
-      by_cases h : ∃ w, hpF.f w > 0
-      · exact h
-      · push_neg at h
-        have hzero : hpF.f = 0 := by
-          ext v
-          apply le_antisymm
-          · simp only [coe_comp, coe_single, Function.comp_apply, LinearMap.zero_comp, zero_apply]
-            apply h
-          · have hneg : hpF.f (-Pi.single v 1) ≤ 0 := h (-Pi.single v 1)
-            rw [map_neg] at hneg
-            exact neg_nonpos.mp hneg
-        exact absurd hzero hpF.nonzero
-    obtain ⟨w, hw⟩ := h_exists_pos_dir
-    have h_open : IsOpen (interior P.Ω) := isOpen_interior
-    have h_ball_surround : ∃ r > 0, Metric.ball δ_bound r ⊆ interior P.Ω :=
-      (Metric.isOpen_iff.mp h_open) δ_bound h_int
-    rcases h_ball_surround with ⟨r, hr_pos, h_ball⟩
-    have h_norm_w_pos : 0 < ‖w‖ := by
-      have hw_nonzero : w ≠ 0 := by
-        intro hzero
-        have : hpF.f w = 0 := by rw [hzero, LinearMap.map_zero]
-        linarith
-      exact norm_pos_iff.mpr hw_nonzero
-    set ε := r / (2 * ‖w‖) with hε_def
-    have hε_pos : 0 < ε := div_pos (by linarith) (by nlinarith)
-    have h_mem_ball : δ_bound + ε • w ∈ Metric.ball δ_bound r := by
-      rw [Metric.mem_ball, dist_eq_norm]
-      have h_sub : (δ_bound + ε • w) - δ_bound = ε • w := by abel
-      rw [h_sub, norm_smul]
-      have h_ε_mul : ε * ‖w‖ = r / 2 := by
-        dsimp [ε]; field_simp [h_norm_w_pos.ne.symm]
-      have h_norm_ε : ‖ε‖ = ε := abs_of_pos hε_pos
-      rw [h_norm_ε, h_ε_mul]
-      nlinarith
-    have h_mem_int : δ_bound + ε • w ∈ interior P.Ω := h_ball h_mem_ball
-    have h_mem_P : δ_bound + ε • w ∈ P.Ω := interior_subset h_mem_int
-    have h_val : hpF.f (δ_bound + ε • w) = hpF.c + ε * hpF.f w := by
-      simp [hx_support, map_add, map_smul, smul_eq_mul]
-    have h_upper := hpF.upper_bound (δ_bound + ε • w) h_mem_P
-    nlinarith
-  have h_Ω : δ_bound ∈ P.Ω := by
-    have : δ_bound ∈ ExposedFace hpF := hF_expr ▸ hδ_bound_in_F
-    exact this.1
-  exact ⟨subset_closure h_Ω, h_not_interior⟩
-
-/--
-An exposed face of a polytope P.Ω that contains a point of the interior of P.Ω
-must be the whole polytope. (Any supporting hyperplane achieving its max on P.Ω
-at an interior point must be constant on P.Ω.)
--/
-private lemma exposed_face_eq_Ω_of_mem_interior {n : ℕ} (P : Polytope n)
-    (F : Set (CoeffVec n)) (hF_exp : IsExposedFace P F)
-    (hδ_F : CoeffVec n) (hδ_F_in_F : hδ_F ∈ F) (hδ_F_int : hδ_F ∈ interior P.Ω) :
-    F = P.Ω := by
-  obtain ⟨hp, hF_expr⟩ := hF_exp
-  rw [hF_expr, ExposedFace]
-  ext x
-  constructor
-  · intro hx; exact hx.1
-  · intro hxΩ
-    have hp_f_hδ : hp.f hδ_F = hp.c := (hF_expr ▸ hδ_F_in_F).2
-    have hpx_le : hp.f x ≤ hp.c := hp.upper_bound x hxΩ
-    by_cases hx_eq : hp.f x = hp.c
-    · exact ⟨hxΩ, hx_eq⟩
-    · have hx_strict : hp.f x < hp.c := lt_of_le_of_ne hpx_le hx_eq
-      -- Pick ε > 0 such that B(hδ_F, ε) ⊆ interior P.Ω
-      obtain ⟨ε, hε_pos, h_ball⟩ := Metric.isOpen_iff.mp isOpen_interior hδ_F hδ_F_int
-      have h_ball_sub : Metric.ball hδ_F ε ⊆ P.Ω := h_ball.trans interior_subset
-      let u := x - hδ_F
-      have hu_nonzero : u ≠ 0 := by
-        intro hzero
-        have : x = hδ_F := by
-          apply sub_eq_zero.mp ?_
-          exact hzero
-        have : hp.f x = hp.c := by simpa [this] using hp_f_hδ
-        linarith
-      have hnorm_pos : 0 < ‖u‖ := norm_pos_iff.mpr hu_nonzero
-      let u_normed := (1 / ‖u‖) • u
-      have hnorm_u_normed : ‖u_normed‖ = 1 := by
-        calc
-          ‖u_normed‖ = ‖(1 / ‖u‖) • u‖ := rfl
-          _ = |1 / ‖u‖| * ‖u‖ := norm_smul _ _
-          _ = (1 / ‖u‖) * ‖u‖ := by rw [abs_of_pos (by positivity : 0 < 1 / ‖u‖)]
-          _ = 1 := by field_simp [hnorm_pos.ne']
-      -- Both hδ_F ± (ε/2)·u_normed are in B(hδ_F, ε) ⊆ P.Ω
-      have h_mem_pos : hδ_F + ((ε / 2) : ℝ) • u_normed ∈ Metric.ball hδ_F ε := by
-        rw [Metric.mem_ball, dist_eq_norm]
-        have h_sub : (hδ_F + ((ε / 2) : ℝ) • u_normed) - hδ_F = ((ε / 2) : ℝ) • u_normed := by
-          abel
-        rw [h_sub, norm_smul]
-        rw [hnorm_u_normed, mul_comm, Real.norm_of_nonneg (by positivity : 0 ≤ ε / 2)]
-        nlinarith
-      have h_mem_neg : hδ_F - ((ε / 2) : ℝ) • u_normed ∈ Metric.ball hδ_F ε := by
-        rw [Metric.mem_ball, dist_eq_norm]
-        have h_sub : (hδ_F - ((ε / 2) : ℝ) • u_normed) - hδ_F = -(((ε / 2) : ℝ) • u_normed) := by
-          abel
-        rw [h_sub, norm_neg, norm_smul]
-        rw [hnorm_u_normed, mul_comm, Real.norm_of_nonneg (by positivity : 0 ≤ ε / 2)]
-        nlinarith
-      have hp_pos : hp.f (hδ_F + ((ε / 2) : ℝ) • u_normed) ≤ hp.c :=
-        hp.upper_bound _ (h_ball_sub h_mem_pos)
-      have hp_neg : hp.f (hδ_F - ((ε / 2) : ℝ) • u_normed) ≤ hp.c :=
-        hp.upper_bound _ (h_ball_sub h_mem_neg)
-      -- Expand using linearity
-      have hp_pos_expand : hp.f hδ_F + ((ε / 2) : ℝ) * hp.f u_normed ≤ hp.c := by
-        simpa [map_add, map_smul, hp_f_hδ] using hp_pos
-      have hp_neg_expand : hp.f hδ_F - ((ε / 2) : ℝ) * hp.f u_normed ≤ hp.c := by
-        simpa [map_sub, map_smul, hp_f_hδ] using hp_neg
-      -- From hp_pos_expand: (ε/2) * hp.f u_normed ≤ 0
-      -- From hp_neg_expand: -(ε/2) * hp.f u_normed ≤ 0
-      -- Since ε/2 > 0, we get hp.f u_normed = 0
-      have h1 : hp.f u_normed ≤ 0 := by nlinarith
-      have h2 : hp.f u_normed ≥ 0 := by nlinarith
-      have hp_f_u_normed_zero : hp.f u_normed = 0 := by linarith
-      -- Therefore hp.f u = 0
-      have hp_f_u_zero : hp.f u = 0 := by
-        have h_eq : u = ‖u‖ • u_normed := by
-          dsimp [u_normed]
-          have h_scalar : (1 : ℝ) = (‖u‖ : ℝ) * (1 / ‖u‖) := by
-            field_simp [hnorm_pos.ne']
-          calc
-            u = (1 : ℝ) • u := by simp
-            _ = ((‖u‖ : ℝ) * (1 / ‖u‖)) • u := by
-              rw [h_scalar]
-              simp
-              grind
-            _ = ‖u‖ • ((1 / ‖u‖) • u) := by simp [smul_smul]
-        rw [h_eq, hp.f.map_smul, hp_f_u_normed_zero, smul_zero]
-      -- Hence hp.f x = hp.c, contradiction
-      have : hp.f x = hp.c := by
-        calc
-          hp.f x = hp.f (hδ_F + (x - hδ_F)) := by simp
-          _ = hp.f (hδ_F + u) := rfl
-          _ = hp.f hδ_F + hp.f u := by simp
-          _ = hp.c := by simp [hp_f_hδ, hp_f_u_zero]
-      linarith
-
 /--
 Relint version of the full-dim bridge: if an exposed face of `P.Ω` contains a
 point of the *relative* (intrinsic) interior of `P.Ω`, then it is the whole
@@ -520,8 +371,8 @@ lemma exposed_face_eq_Ω_of_mem_relint {n : ℕ} (P : Polytope n) (δ : CoeffVec
             simpa [vadd_eq_add, add_comm] using h⟩
           invFun := fun p => ⟨(p : CoeffVec n) -ᵥ δ,
             AffineSubspace.vsub_mem_direction p.property hδ_aff⟩
-          left_inv := by intro v; ext; simp [vadd_vsub]
-          right_inv := by intro p; ext; simp [vsub_vadd]
+          left_inv := by intro v; ext; simp
+          right_inv := by intro p; ext; simp
           continuous_toFun := by
             refine Continuous.subtype_mk ?_ ?_
             exact continuous_const.add continuous_subtype_val
@@ -564,7 +415,7 @@ lemma exposed_face_eq_Ω_of_mem_relint {n : ℕ} (P : Polytope n) (δ : CoeffVec
         rw [hs_def]
         exact div_pos hrr_pos (by nlinarith)
       have h_sub_norm : ((δ - s • (y - δ)) - δ : CoeffVec n) = s • (δ - y) := by
-        simp only [sub_smul, smul_sub]
+        simp only [smul_sub]
         abel
       have h_neg : (δ - y : CoeffVec n) = -((y - δ : CoeffVec n)) := by abel
       have h_norm_eq : ‖(δ - y : CoeffVec n)‖ = ‖(y - δ : CoeffVec n)‖ := by
@@ -578,7 +429,7 @@ lemma exposed_face_eq_Ω_of_mem_relint {n : ℕ} (P : Polytope n) (δ : CoeffVec
         rw [hhalf]
         linarith
       have hh : (δ - s • (y - δ) : CoeffVec n) = δ + s • (δ - y) := by
-        simp only [sub_smul, smul_sub]
+        simp only [smul_sub]
         abel
       have h_mem_aff : (δ - s • (y - δ)) ∈ affineSpan ℝ P.Ω := by
         have h2 : (s • (δ - y) : CoeffVec n) ∈ (affineSpan ℝ P.Ω).direction :=
@@ -604,105 +455,6 @@ lemma exposed_face_eq_Ω_of_mem_relint {n : ℕ} (P : Polytope n) (δ : CoeffVec
     exact hx.1
   · intro hxΩ
     exact ⟨hxΩ, hf_const x hxΩ⟩
-/--
-Full-dimensional bridge: if the ambient interior of `P.Ω` is nonempty (i.e. the
-polytope is full-dimensional), the intrinsic interior equals the topological
-interior. Not used by the relint-threaded arguments below (which never go
-through ambient interiors), but kept for the full-dim corollary package.
--/
-private lemma intrinsicInterior_polytope_eq_interior {n : ℕ} (P : Polytope n)
-    (h_int_nonempty : (interior P.Ω).Nonempty) :
-    intrinsicInterior ℝ P.Ω = interior P.Ω := by
-  have h_convex : Convex ℝ P.Ω := convex_convexHull ℝ _
-  have h_span_top : affineSpan ℝ P.Ω = ⊤ :=
-    (h_convex.interior_nonempty_iff_affineSpan_eq_top).mp h_int_nonempty
-  let A := affineSpan ℝ P.Ω
-  have hA_set_eq_univ : (A : Set (CoeffVec n)) = Set.univ := by
-    simpa [A] using congrArg (fun (s : AffineSubspace ℝ (CoeffVec n)) => (s : Set (CoeffVec n))) h_span_top
-  have h_mem : ∀ x : CoeffVec n, x ∈ (A : Set (CoeffVec n)) := by
-    simpa [hA_set_eq_univ]
-  let h_homeo : Homeomorph A (CoeffVec n) := {
-    toFun := Subtype.val
-    invFun := λ x => ⟨x, h_mem x⟩
-    left_inv := λ _ => rfl
-    right_inv := λ _ => rfl
-    continuous_toFun := by continuity
-    continuous_invFun := by continuity
-  }
-  calc
-    intrinsicInterior ℝ P.Ω = (Subtype.val : A → CoeffVec n) ''
-      interior ((Subtype.val : A → CoeffVec n)⁻¹' P.Ω) := rfl
-    _ = interior ((Subtype.val : A → CoeffVec n) '' ((Subtype.val : A → CoeffVec n)⁻¹' P.Ω)) := by
-      have h_image := h_homeo.image_interior ((Subtype.val : A → CoeffVec n)⁻¹' P.Ω)
-      simpa using h_image
-    _ = interior (P.Ω ∩ (A : Set (CoeffVec n))) := by
-      simp [Set.image_preimage_eq_inter_range, Subtype.range_coe]
-    _ = interior (P.Ω ∩ Set.univ) := by rw [hA_set_eq_univ]
-    _ = interior P.Ω := by simp
-
-
-/--
-If `g_Ω` and `hp.f` sum to a constant `hp.c + g_c` over a set `G` contained
-in an exposed face of `P`, then any direction `v` in the affine span of `G`
-lies in the kernel of `g_Ω`. In other words, `g_Ω` is constant along
-the affine subspace generated by `G`.
--/
-private lemma direction_sub_ker_gΩ {n : ℕ} {P : Polytope n}
-    (hp : SupportingHyperplane P) (g_Ω : CoeffVec n →ₗ[ℝ] ℝ) (g_c : ℝ)
-    (δ_bound : CoeffVec n) (G : Set (CoeffVec n))
-    (hδ_in_G : δ_bound ∈ G)
-    (hG_sub_ExF : G ⊆ ExposedFace hp)
-    (h_const : ∀ x ∈ G, (hp.f + g_Ω) x = hp.c + g_c) :
-    (affineSpan ℝ G).direction ≤ LinearMap.ker g_Ω := by
-  have h_g_const_on_G : ∀ x ∈ G, g_Ω x = g_c := by
-    intro x hx
-    have hx_ExF : x ∈ ExposedFace hp := hG_sub_ExF hx
-    have h_hp_f_x : hp.f x = hp.c := hx_ExF.2
-    have h_sum : (hp.f + g_Ω) x = hp.c + g_c := h_const x hx
-    simp [h_hp_f_x] at h_sum
-    linarith
-  have h_base : δ_bound ∈ affineSpan ℝ G := subset_affineSpan ℝ G hδ_in_G
-  intro v hv
-  have h_plus : δ_bound + v ∈ affineSpan ℝ G := by
-    have h_vadd : v +ᵥ δ_bound ∈ affineSpan ℝ G :=
-      AffineSubspace.vadd_mem_of_mem_direction hv h_base
-    simpa [vadd_eq_add, add_comm] using h_vadd
-  have h_aff_const : ∀ x ∈ affineSpan ℝ G, g_Ω x = g_c := by
-    intro x hx
-    refine affineSpan_induction hx (fun y hy => h_g_const_on_G y hy) ?_
-    intro c u v w h1 h2 h3
-    rw [vsub_eq_sub, vadd_eq_add]
-    simp only [LinearMap.map_add, LinearMap.map_smul, LinearMap.map_sub]
-    rw [h1, h2, h3]
-    simp
-  have h_val_base : g_Ω δ_bound = g_c := h_aff_const δ_bound h_base
-  have h_val_plus : g_Ω (δ_bound + v) = g_c := h_aff_const (δ_bound + v) h_plus
-  rw [map_add] at h_val_plus
-  rw [h_val_base] at h_val_plus
-  have hv_zero : g_Ω v = 0 := by linarith
-  exact hv_zero
-
-/--
-Strengthening of `direction_sub_ker_gΩ`: the direction of the affine span of `G`
-is contained in the intersection of the direction of the affine span of `F`
-(which equals the exposed face) with the kernel of `g_Ω`.
--/
-private lemma direction_sub_inf_ker_gΩ {n : ℕ} {P : Polytope n}
-    (hp : SupportingHyperplane P) (g_Ω : CoeffVec n →ₗ[ℝ] ℝ) (g_c : ℝ)
-    (δ_bound : CoeffVec n) (F G : Set (CoeffVec n))
-    (hδ_in_G : δ_bound ∈ G)
-    (hG_sub_ExF : G ⊆ ExposedFace hp)
-    (hF_eq : F = ExposedFace hp)
-    (h_const : ∀ x ∈ G, (hp.f + g_Ω) x = hp.c + g_c) :
-    (affineSpan ℝ G).direction ≤ (affineSpan ℝ F).direction ⊓ LinearMap.ker g_Ω := by
-  have h_dir_le_F_dir : (affineSpan ℝ G).direction ≤ (affineSpan ℝ F).direction := by
-    have hG_sub_F : G ⊆ F := by
-      intro x hx; rw [hF_eq]; exact hG_sub_ExF hx
-    exact AffineSubspace.direction_le (affineSpan_mono (k := ℝ) hG_sub_F)
-  have h_dir_le_ker : (affineSpan ℝ G).direction ≤ LinearMap.ker g_Ω :=
-    direction_sub_ker_gΩ hp g_Ω g_c δ_bound G hδ_in_G hG_sub_ExF h_const
-  exact le_inf h_dir_le_F_dir h_dir_le_ker
-
 /-- For a non-real `s ∈ ℂ` and a boundary point `δ_bound` of `P.Ω` in `P_sc n s`, there exists an exposed face `F` of `P` containing `δ_bound` and with `s ∈ RootSpaceSet F`. -/
 lemma exists_exposed_face_containing_boundary_point_complex {n : ℕ} (P : Polytope n)
     (s : ℂ) (δ_bound : CoeffVec n)

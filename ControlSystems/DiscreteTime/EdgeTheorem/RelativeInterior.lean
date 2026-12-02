@@ -26,7 +26,7 @@ Example 6.2) with relative (intrinsic) interior reasoning.
   (`geometric_hahn_banach_open_point`) along the affine homeomorphism
   `v ↦ δ +ᵥ v` from the linear model `direction (affineSpan ℝ s)` - the same
   pull-back pattern already proven inside `SubfaceConstruction.lean`.
-- `intrinsicInterior_add_smul`: convex segments ending in the relative
+- `mem_intrinsicInterior_add_smul`: convex segments ending in the relative
   interior stay inside it.
 - `closure_relint_eq`, `strict_implies_upper`: closure/density packaging.
 - `CoeffBox.polytope_relint_nonempty`,
@@ -59,8 +59,8 @@ theorem exists_supporting_strict {s : Set E} (hs_cv : Convex ℝ s) (hs_ne : s.N
       simpa [vadd_eq_add, add_comm] using h⟩
     invFun := fun p => ⟨(p : E) -ᵥ δ,
       AffineSubspace.vsub_mem_direction p.property hδ_aff⟩
-    left_inv := by intro v; ext; simp [vadd_vsub]
-    right_inv := by intro p; ext; simp [vsub_vadd]
+    left_inv := by intro v; ext; simp
+    right_inv := by intro p; ext; simp
     continuous_toFun := by
       refine Continuous.subtype_mk ?_ ?_
       exact continuous_const.add continuous_subtype_val
@@ -179,9 +179,9 @@ lemma mem_intrinsicInterior_add_smul (F : Set (CoeffVec n)) (hF_convex : Convex 
     invFun   := fun v => ⟨(v : CoeffVec n) +ᵥ x,
       AffineSubspace.vadd_mem_of_mem_direction v.2 (subset_affineSpan ℝ F hx)⟩
     left_inv  := by
-      intro p; ext; simp [vadd_eq_add, vsub_eq_sub]
+      intro p; ext; simp
     right_inv := by
-      intro v; ext; simp [vadd_eq_add, vsub_eq_sub]
+      intro v; ext; simp
     continuous_toFun  := by
       apply Continuous.subtype_mk
       apply Continuous.sub
@@ -243,9 +243,9 @@ lemma mem_intrinsicInterior_add_smul (F : Set (CoeffVec n)) (hF_convex : Convex 
       show ((v +ᵥ base : affF) : CoeffVec n) x' - x x' = (v : CoeffVec n) x'
       have hv_val : ((v +ᵥ base : affF) : CoeffVec n) x' = (v : CoeffVec n) x' + x x' := by
         have := h_coe_vadd
-        simp [vadd_eq_add] at this
+        simp at this
         rw [this, h_base_coe]
-        simp [vadd_eq_add]
+        simp
       linarith
 
   have hS_convex : Convex ℝ (f⁻¹' F) :=

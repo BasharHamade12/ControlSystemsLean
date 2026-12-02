@@ -62,9 +62,6 @@ Textbook mapping (`edgetheorem.md`):
 - Assumption 6.1 (fixed leading-sign / degree) is taken as explicit
   hypotheses (`hleading`) at use sites, not baked into `Polytope`.
 
-Notation: `open EdgeNotation` enables `R[W]`, `Ω[P]`
-shorthands below. Existing names (`RootSpaceSet`, `P.Ω`, `frontier`, …)
-remain canonical; notations are additive aliases only.
 -/
 
 namespace CoeffBox
@@ -96,6 +93,16 @@ open Polynomial
 noncomputable def polyOfVec {n : ℕ} (α : CoeffVec n) : Polynomial ℝ :=
   ∑ j : Fin (n + 1), Polynomial.monomial j.val (α j)
 
+/-- `polyOfVec δ` has natDegree at most `n`: it is a sum of monomials of
+degree `≤ n`. -/
+lemma polyOfVec_natDegree_le {n : ℕ} (δ : CoeffVec n) :
+    (polyOfVec δ).natDegree ≤ n := by
+  unfold polyOfVec
+  apply le_trans (Polynomial.natDegree_sum_le _ _)
+  apply Finset.sup_le
+  intro i _
+  exact le_trans (Polynomial.natDegree_monomial_le (δ i)) (Nat.le_of_lt_succ i.isLt)
+
 /--
 The set of complex roots associated to a set `W` of coefficient vectors:
 `s ∈ ℂ` is in `RootSpaceSet W` if there exists `δ ∈ W` such that
@@ -112,15 +119,6 @@ some coefficient vector in `P.Ω` yields a polynomial vanishing at `s`.
 -/
 def RootSpace (P : Polytope n) : Set ℂ :=
   RootSpaceSet P.Ω
-
-/--
-The hyperplane `{x | f x = c}` defined by a nonzero linear functional `f`
-and a scalar `c`.
--/
-def Hyperplane {n : ℕ}
-    (f : CoeffVec n →ₗ[ℝ] ℝ)
-    (c : ℝ) : Set (CoeffVec n) :=
-  { x | f x = c }
 
 /--
 A supporting hyperplane of a polytope `P` is a nonzero linear functional `f`
@@ -151,13 +149,6 @@ def IsExposedEdge {n : ℕ} (P : Polytope n) (E : Set (CoeffVec n)) : Prop :=
 open FiniteDimensional
 
 /--
-Alternative predicate for an exposed edge: a supporting hyperplane `hp`
-whose exposed face has affine dimension exactly 1.
--/
-def ExposedEdge {n : ℕ} {P : Polytope n} (hp : SupportingHyperplane P) : Prop :=
-  Module.finrank ℝ (affineSpan ℝ (ExposedFace hp)).direction = 1
-
-/--
 The evaluation-at-`r` linear functional on coefficient vectors:
 `evalLinear r δ = polyOfVec δ ▸ r`. Evaluates the polynomial at the
 point `r ∈ ℝ`.
@@ -180,13 +171,6 @@ noncomputable def evalLinear {n : ℕ} (r : ℝ) :
     ext j
     simp [Polynomial.eval_monomial, mul_assoc, RingHom.id_apply]
 }
-
-/--
-The set of coefficient vectors `δ` for which `polyOfVec δ` vanishes at `r`,
-i.e., `evalLinear r δ = 0`.
--/
-def P_sr' {n : ℕ} (r : ℝ) : Set (CoeffVec n) :=
-  { δ | evalLinear r δ = 0 }
 
 /--
 The kernel of `evalLinear r`, presented as a submodule of `CoeffVec n`.

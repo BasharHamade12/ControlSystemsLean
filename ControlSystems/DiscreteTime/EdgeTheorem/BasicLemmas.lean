@@ -94,7 +94,7 @@ lemma not_mem_intrinsicInterior_of_escapes_along_direction {n : ℕ}
     (F : Set (CoeffVec n))
     (hF_convex : Convex ℝ F)
     (δ_F : CoeffVec n) (hδ_F_in_F : δ_F ∈ F)
-    (v : CoeffVec n) (hv_ne : v ≠ 0) (hv_affF_dir : v ∈ (affineSpan ℝ F).direction)
+    (v : CoeffVec n) (hv_affF_dir : v ∈ (affineSpan ℝ F).direction)
     (S : Set ℝ) (hS_def : S = {t | 0 ≤ t ∧ δ_F + t • v ∈ F})
     (hS_nonempty : S.Nonempty) (h_bdd_above : BddAbove S)
     (t1 : ℝ) (ht1_t1_is_sup : t1 = sSup S) (ht1_nonneg : 0 ≤ t1)

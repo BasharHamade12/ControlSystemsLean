@@ -26,8 +26,8 @@ Both axiom call sites already have such a `G = {δ}` (dim 0), so they
 can use this theorem directly with no `P.vertices` detour.
 -/
 
-/-- A dim-0 exposed face containing `x` is the singleton `{x}`.
-Extracted from `exposed_face_dim_zero_mem_vertices` Step 1. -/
+/-- A dim-0 exposed face containing `x` is the singleton `{x}`: its direction
+space vanishes, so all its points coincide. -/
 lemma exposed_face_dim_zero_singleton {n : ℕ} (G : Set (CoeffVec n))
     (hG_dim_0 : Module.finrank ℝ (affineSpan ℝ G).direction = 0)
     (x : CoeffVec n) (hx_in_G : x ∈ G) : G = {x} := by
@@ -72,7 +72,7 @@ lemma segment_affine_dim_one {n : ℕ} (v w : CoeffVec n) (hvw : v ≠ w) :
 private lemma convex_sublevel {n : ℕ} (f : CoeffVec n →ₗ[ℝ] ℝ) (c : ℝ) :
     Convex ℝ {y : CoeffVec n | f y ≤ c} := by
   intro y hy z hz a b ha hb hab
-  simp only [Set.mem_setOf_eq, smul_eq_mul] at *
+  simp only [Set.mem_setOf_eq] at *
   calc f (a • y + b • z) = a * f y + b * f z := by simp [map_add, map_smul, smul_eq_mul]
     _ ≤ a * c + b * c := by
         apply add_le_add
@@ -92,53 +92,9 @@ private lemma upper_on_Ω_of_upper_on_vertices {n : ℕ} (P : Polytope n)
     exact convexHull_min hsub (convex_sublevel f c)
   exact hΩ hx
 
-/-- A point of a singleton exposed face is on the frontier of `P.Ω`.
-We show `v ∈ frontier G` (`G = {v}` closed with empty interior), then
-transport via `frontier_of_exposed_face_implies_frontier_of_polytope`. -/
-private lemma singleton_face_point_frontier {n : ℕ} (P : Polytope n)
-    (v : CoeffVec n) (G : Set (CoeffVec n))
-    (hG_exp : IsExposedFace P G) (hG1 : G = {v}) :
-    v ∈ frontier P.Ω := by
-  obtain ⟨hp, hG_eq⟩ := hG_exp
-  have hv_in_G : v ∈ G := by rw [hG1]; rfl
-  have hG_closed : IsClosed G := by
-    rw [hG1]; exact isClosed_singleton
-  have hv_not_int_G : v ∉ interior G := by
-    rw [hG1]
-    intro hmem
-    obtain ⟨ε, hε, hB⟩ := Metric.isOpen_iff.mp isOpen_interior v hmem
-    obtain ⟨u, hu_ne⟩ := exists_ne (0 : CoeffVec n)
-    have hnorm_pos : 0 < ‖u‖ := norm_pos_iff.mpr hu_ne
-    have hδ_pos : 0 < ε / (2 * ‖u‖) := by positivity
-    set δ := ε / (2 * ‖u‖) with hδ_def
-    have hy_ball : v + δ • u ∈ Metric.ball v ε := by
-      rw [Metric.mem_ball, dist_eq_norm]
-      have h1 : (v + δ • u) - v = δ • u := by abel
-      rw [h1, norm_smul, Real.norm_of_nonneg hδ_pos.le]
-      calc δ * ‖u‖ = ε / 2 := by rw [hδ_def]; field_simp
-        _ < ε := by linarith
-    have hy_in : v + δ • u ∈ ({v} : Set (CoeffVec n)) :=
-      interior_subset (hB hy_ball)
-    have hy_eq : v + δ • u = v := Set.mem_singleton_iff.mp hy_in
-    have hsm : δ • u = 0 := by
-      have : (v + δ • u) - v = 0 := by rw [hy_eq]; abel
-      have h2 : (v + δ • u) - v = δ • u := by abel
-      rw [h2] at this
-      exact this
-    have : u = 0 := by
-      rcases smul_eq_zero.mp hsm with h | h
-      · exact absurd h (ne_of_gt hδ_pos)
-      · exact h
-    exact hu_ne this
-  have hv_front_G : v ∈ frontier G := by
-    rw [frontier_eq_for_closed G hG_closed]
-    exact ⟨hv_in_G, hv_not_int_G⟩
-  exact frontier_of_exposed_face_implies_frontier_of_polytope P G hp hG_eq v hv_in_G hv_front_G
-
 /-- A polytope whose `Ω` has direction dimension exactly 1 (a segment family)
 is itself an exposed edge of `P`. -/
-private lemma exposed_edge_of_dir_one {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
-    (v : CoeffVec n) (hv_in_Ω : v ∈ P.Ω)
+lemma exposed_edge_of_dir_one {n : ℕ} (hn : n ≥ 1) (P : Polytope n)
     (hdir1 : Module.finrank ℝ (affineSpan ℝ P.Ω).direction = 1) :
     IsExposedEdge P P.Ω := by
   have h2 : n + 1 ≥ 2 := by omega
@@ -176,7 +132,7 @@ theorem exists_exposed_edge_of_singleton {n : ℕ} (hn : n ≥ 1) (P : Polytope 
   have hv_val : hp0.f v = hp0.c := (hG_eq ▸ (by rw [hG1]; rfl : v ∈ G)).2
   -- Degenerate segment case (`dir = 1`): the family `Ω` itself is the edge.
   by_cases hdir1 : Module.finrank ℝ (affineSpan ℝ P.Ω).direction = 1
-  · exact ⟨P.Ω, exposed_edge_of_dir_one hn P v hv_in_Ω hdir1, hv_in_Ω⟩
+  · exact ⟨P.Ω, exposed_edge_of_dir_one hn P hdir1, hv_in_Ω⟩
   -- Main case: direction ≥ 2 (≠ 0 by hypothesis, ≠ 1 by the case), so some
   -- vertex differs from `v`.
   have hdir2 : 1 < Module.finrank ℝ (affineSpan ℝ P.Ω).direction := by omega
@@ -326,7 +282,7 @@ theorem exists_exposed_edge_of_singleton {n : ℕ} (hn : n ≥ 1) (P : Polytope 
     have hℓv : ℓstar v = cstar := by
       have : ℓstar v - cstar = t * (p v - p v) - (hp0.c - hp0.f v) := hℓstar_eq v
       rw [hv_val] at this
-      simp only [sub_self, mul_zero, sub_zero] at this
+      simp only [sub_self, mul_zero] at this
       linarith [this]
     -- Tilted upper bound on vertices, hence on `Ω`.
     have hupperV : ∀ u ∈ P.vertices, ℓstar u ≤ cstar := by

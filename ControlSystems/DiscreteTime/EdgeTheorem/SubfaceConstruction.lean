@@ -199,7 +199,7 @@ private lemma exists_proper_subface_caseB1 {n : ℕ} (P : Polytope n)
         refine affineSpan_induction hx (fun p hp => h_const_on_G p hp) ?_
         intro a u v w hu hv hw
         rw [vsub_eq_sub, vadd_eq_add]
-        simp [LinearMap.map_add, LinearMap.map_smul, LinearMap.map_sub, hu, hv, hw]
+        simp [LinearMap.map_add, LinearMap.map_sub, hu, hv, hw]
       have h_val_base : w_base δ_bound = c_w := h_const δ_bound h_base
       have h_val_plus : w_base (δ_bound + v) = c_w := h_const (δ_bound + v) h_plus
       rw [← h_val_base] at h_val_plus
@@ -236,7 +236,7 @@ private lemma exists_proper_subface_caseB1 {n : ℕ} (P : Polytope n)
           apply LinearMap.ext
           simpa using not_exists.mp h_allzero
         refine ⟨(y / w_V x) • x, ?_⟩
-        simp [LinearMap.map_smul, smul_eq_mul, hx, mul_comm]
+        simp [smul_eq_mul, mul_comm]
         grind
       have h_finrank_range : Module.finrank ℝ (LinearMap.range w_V) = 1 := by
         rw [hg_surj]; simp
@@ -322,7 +322,7 @@ private lemma exists_proper_subface_caseB2 {n : ℕ} (P : Polytope n)
       have h_hp : hp.f v ≤ hp.c := hp.upper_bound v ((subset_convexHull ℝ _) hv)
       by_cases hw_gt : w_base v > c_w
       · have h_mem : v ∈ S_verts := by
-          simp [S_verts, Finset.mem_filter, hv, hw_gt]
+          simp [S_verts, Finset.mem_filter, hw_gt]
           simp at hv
           exact hv
         have h_ratio : (hp.c - hp.f v) / (w_base v - c_w) ∈ allRatios :=
@@ -481,7 +481,7 @@ private lemma exists_proper_subface_caseB2 {n : ℕ} (P : Polytope n)
         refine affineSpan_induction hx (fun p hp => h_const_on_G p hp) ?_
         intro a u v w hu hv hw
         rw [vsub_eq_sub, vadd_eq_add]
-        simp [LinearMap.map_add, LinearMap.map_smul, LinearMap.map_sub, hu, hv, hw]
+        simp [LinearMap.map_add, LinearMap.map_sub, hu, hv, hw]
       have h_val_base : w_base δ_bound = c_w := h_const δ_bound h_base
       have h_val_plus : w_base (δ_bound + v) = c_w := h_const (δ_bound + v) h_plus
       rw [← h_val_base] at h_val_plus
@@ -517,7 +517,7 @@ private lemma exists_proper_subface_caseB2 {n : ℕ} (P : Polytope n)
           apply LinearMap.ext
           simpa using not_exists.mp h_allzero
         refine ⟨(y / w_V x) • x, ?_⟩
-        simp [LinearMap.map_smul, smul_eq_mul, hx, mul_comm]
+        simp [smul_eq_mul, mul_comm]
         grind
 
       have h_finrank_range : Module.finrank ℝ (LinearMap.range w_V) = 1 := by
@@ -672,7 +672,7 @@ public lemma exists_proper_subface_of_boundary_point {n : ℕ} (P : Polytope n)
     -- ----------------------------------------------------------------
     have hδ_in_G : δ_bound ∈ G := by
       refine ⟨hδ_in_Ω, ?_⟩
-      simp only [G, Pi.add_apply, LinearMap.add_apply]
+      simp only [LinearMap.add_apply]
       linarith [hδ_f_val]
     -- ----------------------------------------------------------------
     -- STEP 12: G ⊆ ExposedFace hp  (i.e., G ⊆ F)
@@ -682,7 +682,7 @@ public lemma exists_proper_subface_of_boundary_point {n : ℕ} (P : Polytope n)
       have h_fx_le : hp.f x ≤ hp.c := hp.upper_bound x hx_Ω
       have h_gx_le : g_Ω x ≤ g_c := hg_Ω_support x hx_Ω
       have h_fx_eq : hp.f x = hp.c := by
-        simp only [Pi.add_apply, LinearMap.add_apply] at hx_sum
+        simp only [LinearMap.add_apply] at hx_sum
         linarith
       exact ⟨hx_Ω, h_fx_eq⟩
     -- ----------------------------------------------------------------
@@ -703,7 +703,7 @@ public lemma exists_proper_subface_of_boundary_point {n : ℕ} (P : Polytope n)
         AffineSubspace.direction_le (affineSpan_mono (k := ℝ) hG_sub_ExF)
       have hv_not_ker :
           v_dir ∉ LinearMap.ker (hp.f + g_Ω : CoeffVec n →ₗ[ℝ] ℝ) := by
-        simp only [LinearMap.mem_ker, Pi.add_apply, LinearMap.add_apply,
+        simp only [LinearMap.mem_ker, LinearMap.add_apply,
           hfv_zero, zero_add]
         linarith
       have hv_not_dirG :
@@ -749,8 +749,8 @@ public lemma exists_proper_subface_of_boundary_point {n : ℕ} (P : Polytope n)
         simpa [vadd_eq_add, add_comm] using h⟩
       invFun := fun p => ⟨(p : CoeffVec n) - δ_bound,
         AffineSubspace.vsub_mem_direction p.property hδ_affF⟩
-      left_inv := by intro v; ext; simp [vadd_vsub]
-      right_inv := by intro p; ext; simp [vsub_vadd]
+      left_inv := by intro v; ext; simp
+      right_inv := by intro p; ext; simp
       continuous_toFun := by
         refine Continuous.subtype_mk ?_ ?_
         · exact (continuous_const.add continuous_subtype_val : Continuous (fun (v : V_dir) => δ_bound + (v : CoeffVec n)))
